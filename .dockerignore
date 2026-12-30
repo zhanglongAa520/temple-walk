@@ -1,0 +1,23 @@
+# 版本控制与系统文件
+.git
+.DS_Store
+
+# 本地编译产物（镜像内重新编译）
+out/
+out-test/
+**/node_modules/
+
+# 开发期数据与预览资源，不进入镜像
+data/
+preview-*
+temple-film/
+site/
+docs/
+tests/
+backend/
+
+# 其他镜像与打包产物
+*.wav
+*.png
+*.zip
+README.md

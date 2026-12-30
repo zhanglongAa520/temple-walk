@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f3eee3">
+  <meta name="description" content="让日常的片刻，成为山河间的一步。云上巡礼，每个人自己的古刹行脚。">
+  <title>云上巡礼 · 古刹行脚</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/journey-map.css">
+  <script type="module" src="/app.js"></script>
+  <script defer src="/woodblock3d.js"></script>
+</head>
+<body>
+  <div class="paper-grain" aria-hidden="true"></div>
+  <a class="skip-link" href="#main">跳至行脚</a>
+  <header class="site-header">
+    <a href="/" class="brand" aria-label="云上巡礼首页"><span class="brand-seal" aria-hidden="true">行</span><span>云上巡礼<small>山河为卷 · 一步一禅</small></span></a>
+    <nav id="navigation" aria-label="主导航" hidden>
+      <button class="nav-button selected" data-view="journey" type="button" aria-current="page">行脚</button>
+      <button class="nav-button" data-view="album" type="button">行脚册 <span id="album-count" class="count">0</span></button>
+    </nav>
+    <div id="account-actions" class="account-actions" hidden><button id="progress-window-open" class="text-button" type="button" aria-pressed="false" title="打开跨软件置顶的行脚进度小窗">▣ 小窗</button><button id="profile-open" class="text-button" type="button"><span class="user-dot" aria-hidden="true"></span><span id="username">行者</span></button><button id="logout" class="text-button muted" type="button">退出</button></div>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section id="auth-screen" class="auth-layout" aria-labelledby="auth-title">
+      <div class="auth-story"><p class="eyebrow">古 刹 行 脚 · 云 端 相 逢</p><h1>心有山河，<br>步履不停。</h1><p class="auth-intro">从你所在的城市出发，<br>循着一声木鱼，访遍山河古刹。</p><svg class="auth-landscape" viewBox="0 0 600 260" aria-hidden="true"><defs><linearGradient id="mist" x2="0" y2="1"><stop stop-color="#8b9387" stop-opacity=".28"/><stop offset="1" stop-color="#8b9387" stop-opacity="0"/></linearGradient></defs><path d="M0 250 80 154 130 178 240 40 310 127 350 98 450 219 520 164 600 236V260H0Z" fill="url(#mist)"/><path d="M0 250 100 210 180 229 300 122 360 180 405 157 510 240 600 210V260H0Z" fill="#929883" opacity=".14"/><path d="M280 198h65m-59 0v22m51-22v22m-63-22 40-19 39 19m-67 22h52m-46 0v21m40-21v21m-48 0h56" fill="none" stroke="#596552" stroke-width="2"/><circle cx="475" cy="66" r="24" fill="#a54231" opacity=".72"/></svg><p class="fine-print">打开页面，行脚便开始。离开时，就停在原地。</p></div>
+      <div class="auth-card"><div class="mini-seal" aria-hidden="true">巡<br>礼</div><p class="eyebrow" id="auth-kicker">欢迎归来</p><h2 id="auth-title">继续你的山河之旅</h2><div class="auth-tabs" role="tablist" aria-label="账号操作"><button id="login-tab" role="tab" aria-selected="true" type="button">登录</button><button id="register-tab" role="tab" aria-selected="false" type="button">注册</button></div><form id="auth-form" method="post" action="/"><label for="auth-username">用户名</label><input id="auth-username" name="username" autocomplete="username" minlength="2" maxlength="32" pattern="[a-zA-Z0-9_\-\u4e00-\u9fff]+" title="2–32 位汉字、字母、数字、下划线或连字符" required placeholder="你的行者之名"><label for="auth-password">密码</label><input id="auth-password" name="password" type="password" autocomplete="current-password" minlength="8" maxlength="128" required placeholder="至少 8 位字符"><p id="auth-error" class="form-error" role="alert"></p><button class="primary full" id="auth-submit" type="submit" disabled>登录，继续行脚 <span aria-hidden="true">→</span></button></form><p class="auth-note">每一位行者，都有自己独立的路线与行脚册。</p><button id="restore-session" class="text-button" type="button" hidden>重试连接</button></div>
+    </section>
+
+    <section id="app-screen" class="app-shell" hidden aria-label="我的行脚">
+      <div id="connection-banner" class="connection-banner" role="status" hidden><span id="connection-message"></span><button id="connection-retry" class="text-button" type="button">重试</button></div>
+      <div class="page-heading"><div><p class="eyebrow" id="phase-label">山河无言，步履有声</p><h1 id="page-title">今日，亦在途中。</h1></div><p class="date-note"><span id="journey-day">行脚第一日</span><span id="calendar-date"></span></p></div>
+      <div id="journey-view">
+        <div class="dashboard-grid">
+          <section class="journey-panel panel" aria-labelledby="destination-heading"><div class="section-label"><span>此 刻 · 行 向</span><span class="running-indicator" id="running-indicator">行脚中</span></div><p id="destination-location" class="destination-location">请选择出发城市</p><h2 id="destination-heading">山河，在前方</h2><p id="destination-feature" class="temple-feature">一程山水，一程自在。</p><div class="leg-distance"><strong id="leg-km">0.0</strong><span>/ <span id="leg-total">0.0</span> 公里</span></div><div class="progress-track" id="journey-progress" role="progressbar" aria-label="本程进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="progress-fill"></span></div><div class="progress-meta"><span id="progress-percent">0%</span><span id="target-eta">—</span></div><div class="route-origin"><span class="origin-dot"></span><span id="home-city">尚未出发</span><button id="city-open" class="text-button" type="button">更改起点</button></div><div class="speed-controls" role="group" aria-label="行脚速度"><button data-speed="0" type="button">寻常步</button><button data-speed="1" type="button">自在行</button><button data-speed="2" type="button">追风去</button></div><p class="speed-caption" id="speed-caption">按自己的节奏，慢慢走</p><button id="pause-toggle" class="outline full" type="button" aria-pressed="false">Ⅱ 暂停片刻</button><div class="wood-wrap"><button id="wood" class="wood" type="button" aria-label="敲一声木鱼，安心当下"><canvas id="canvas" width="360" height="280" aria-hidden="true"></canvas></button><p id="wood-caption">每 10 秒自动敲 · 也可手动敲</p></div><div class="wood-auto-controls"><button id="wood-auto-toggle" class="text-button" type="button" aria-pressed="true">自动敲 · 开</button><span aria-hidden="true">·</span><label class="wood-interval-label" for="wood-interval">每<input id="wood-interval" class="wood-interval-input" type="number" min="1" max="3600" step="1" value="10" inputmode="numeric" aria-label="自动敲木鱼间隔秒数">秒</label></div><div class="audio-controls"><button id="sound-toggle" class="text-button" type="button" aria-pressed="true">木鱼声 · 开</button><span aria-hidden="true">·</span><button id="music-toggle" class="text-button" type="button" aria-pressed="false">山间清音 · 关</button></div></section>
+
+          <section class="map-panel panel" aria-labelledby="map-title"><div class="section-label"><h2 id="map-title">山 河 行 迹</h2><span id="map-visited">已访 0 处胜境</span></div><div class="map-wrap" id="map-scene">
+            <svg id="journey-map" viewBox="0 0 760 545" role="group" aria-labelledby="map-svg-title map-svg-desc">
+              <title id="map-svg-title">古刹巡礼地图</title>
+              <desc id="map-svg-desc">可切换省份或城市标注，放大后可拖动地图。全国佛教寺院、宫殿与石窟建筑群及当前路线。鼠标悬停或键盘聚焦点位可预览实景照片、名称与到访状态，选择点位可查看介绍。</desc>
+              <defs>
+                <linearGradient id="jade" x2=".2" y2="1"><stop stop-color="#dce4d3"/><stop offset="1" stop-color="#b3cabb"/></linearGradient>
+                <linearGradient id="sage" x2=".35" y2="1"><stop stop-color="#e5e6d1"/><stop offset="1" stop-color="#c8d5bf"/></linearGradient>
+                <linearGradient id="mist-green" x2=".3" y2="1"><stop stop-color="#d6e2d5"/><stop offset="1" stop-color="#a7c6bc"/></linearGradient>
+                <linearGradient id="ochre" x2=".25" y2="1"><stop stop-color="#efe5ca"/><stop offset="1" stop-color="#d9c49e"/></linearGradient>
+                <linearGradient id="ink-hills" x2="0" y2="1"><stop stop-color="#668b7e" stop-opacity=".45"/><stop offset="1" stop-color="#799884" stop-opacity="0"/></linearGradient>
+                <clipPath id="sea-frame"><rect width="89" height="103" rx="2"/></clipPath>
+              </defs>
+              <g id="map-scenery" aria-hidden="true">
+                <circle cx="99" cy="427" r="19" fill="#b55639" opacity=".48"/>
+                <path fill="url(#ink-hills)" opacity=".6" d="M5 486Q25 469 33 466L48 453L55 454L69 440L75 444L82 442L102 457L114 451L141 426L146 429L151 424L166 444L173 442L187 457L196 459L221 478L245 490V500H5Z"/>
+                <path fill="url(#ink-hills)" d="M0 488L24 478L41 465L51 468L65 458L71 460L90 472L97 469L117 480L138 473L151 462L162 465L189 441L197 449L202 447L217 464L229 470L236 466L260 483L295 492V508H0Z"/>
+                <path fill="none" stroke="#627467" stroke-width="1.4" d="M36 411q6 -1 9 3q1 -5 8 -7m2 -9q5 0 8 3q2 -4 7 -5m-4 24q4 -1 7 2q1 -4 6 -5"/>
+              </g>
+              <g id="map-terrain" aria-hidden="true"><g id="map-outlines"></g><g id="map-routes"></g></g>
+              <g id="map-labels" aria-hidden="true"></g><g id="map-points"></g>
+              <g id="map-callout" aria-hidden="true"></g>
+              <g id="map-sea" transform="translate(666 420)" aria-hidden="true"></g>
+            </svg>
+            <aside class="map-preview" aria-label="寺庙预览" hidden>
+              <img data-temple-photo alt="寺庙实景照片" width="230" height="125"><div class="map-preview-copy"><p class="map-preview-status"></p><h3 class="map-preview-name"></h3><p class="map-preview-location"></p><p class="map-preview-credit"></p><div class="map-nearby" hidden></div><button type="button" class="map-preview-open">查看寺庙详情 <span aria-hidden="true">↗</span></button></div>
+            </aside>
+            <div class="map-layers" role="group" aria-label="地图标注">
+              <button type="button" id="map-province" aria-pressed="true">省份</button>
+              <button type="button" id="map-city" aria-pressed="false">城市</button>
+            </div>
+            <div class="map-zoom" role="group" aria-label="地图缩放">
+              <button type="button" id="map-plus" aria-label="放大地图" title="放大地图">＋</button>
+              <button type="button" id="map-minus" aria-label="缩小地图" title="缩小地图" disabled>−</button>
+              <button type="button" id="map-reset" aria-label="恢复全图" title="恢复全图" disabled>全图</button>
+            </div>
+          </div><div class="map-legend"><span><i class="legend-visited"></i>已抵达</span><span><i class="legend-target"></i>正前往</span><span><i class="legend-future"></i>待相逢</span></div><div class="map-footer"><p id="map-caption">从脚下的城市，到远方的古刹。</p><span class="small-seal" aria-hidden="true">行脚</span></div></section>
+
+          <section class="arrival-panel panel" aria-labelledby="arrival-title"><div class="section-label"><h2 id="arrival-title">最 近 · 抵 达</h2><span id="arrival-day">静候初逢</span></div><button id="arrival-open" class="arrival-art-button" type="button" disabled aria-label="查看最近抵达的地点"><img data-temple-photo id="arrival-image" alt="" hidden><div id="arrival-empty" class="arrival-empty"><span aria-hidden="true">山</span><p>走过的路，<br>都会在这里留下回响。</p></div></button><div class="arrival-copy"><p id="arrival-location" class="eyebrow">第一座古刹 · 正在前方</p><h3 id="arrival-name">有缘，自会相见</h3><p id="arrival-blurb">每到一座古刹，收下一幅山水，记住一段来历。</p><button id="album-open" class="text-button arrow-link" type="button">展开行脚册 <span aria-hidden="true">↗</span></button></div></section>
+        </div>
+        <section class="stats-strip" aria-label="行脚统计"><div><p>累计行脚</p><strong id="total-km">0.0</strong><span>公里</span></div><div><p>今日步数</p><strong id="today-steps">0</strong><span>步</span></div><div><p>一路足迹</p><strong id="total-steps">0</strong><span>步</span></div><div><p>行脚消耗</p><strong id="kcal">0</strong><span>千卡</span></div><div class="backfill-action"><span>每一步，都算数。</span><button id="backfill-open" class="outline" type="button">＋ 补登步数</button></div></section>
+      </div>
+      <section id="album-view" hidden aria-labelledby="album-title"><div class="album-heading"><h2 id="album-title">一寺一画，一步一念。</h2><p id="album-summary" class="muted"></p></div><div id="album-grid" class="album-grid"></div></section>
+      <footer class="site-footer"><p>山河辽阔，来日方长。<span id="footer-streak"></span></p><span>云上巡礼 · 属于你的山河行脚</span></footer>
+    </section>
+  </main>
+  <div id="toast" role="status" class="toast" hidden></div>
+
+  <dialog id="city-dialog" aria-labelledby="city-title"><div class="dialog-heading"><div><p class="eyebrow">心有所向 · 行有所始</p><h2 id="city-title">从哪里出发？</h2></div><button class="close-button" data-close="city-dialog" type="button" aria-label="关闭城市选择">×</button></div><p id="city-note" class="dialog-note">选一座熟悉的城市，开启自己的行脚路线。</p><form id="city-form"><label for="city-search">搜索城市或省份</label><input id="city-search" type="search" autocomplete="off" placeholder="例如：杭州 / 浙江"><div id="city-list" class="city-list" role="group" aria-label="可选出发城市"></div><p id="city-selection" class="muted">尚未选择城市</p><p class="form-error" id="city-error" role="alert"></p><button id="city-submit" class="primary full" type="submit" disabled>由此出发 <span aria-hidden="true">→</span></button></form></dialog>
+
+  <dialog id="profile-dialog" aria-labelledby="profile-title"><div class="dialog-heading"><div><p class="eyebrow">身体与步履</p><h2 id="profile-title">你的行脚设置</h2></div><button class="close-button" data-close="profile-dialog" type="button" aria-label="关闭设置">×</button></div><form id="profile-form"><div class="form-row"><div><label for="height">身高 / 厘米</label><input id="height" name="height" type="number" min="120" max="220" step="0.1" required></div><div><label for="weight">体重 / 千克</label><input id="weight" name="weight" type="number" min="30" max="160" step="0.1" required></div></div><p id="body-note" class="dialog-note">身高用于估算步幅，体重用于估算热量。</p><p id="profile-error" class="form-error" role="alert"></p><button class="primary full" type="submit">保存设置</button></form><div class="danger-zone"><h3>重新启程</h3><p>清空此账号的行脚里程与到访记录，再选一座起点。</p><button id="reset-open" class="text-button danger" type="button">重新开始行脚</button></div></dialog>
+
+  <dialog id="backfill-dialog" aria-labelledby="backfill-title"><div class="dialog-heading"><div><p class="eyebrow">把走过的路，记下来</p><h2 id="backfill-title">补登今日步数</h2></div><button class="close-button" data-close="backfill-dialog" type="button" aria-label="关闭步数补登">×</button></div><div class="import-tabs" role="tablist" aria-label="步数来源"><button data-import="manual" role="tab" aria-selected="true" type="button">手动填写</button><button data-import="image" role="tab" aria-selected="false" type="button">步数截图</button><button data-import="health" role="tab" aria-selected="false" type="button">健康数据</button></div><form id="manual-form"><label for="manual-steps">本次增加的步数</label><input id="manual-steps" name="steps" type="number" min="1" max="1000000" step="1" placeholder="例如 6000" required><p class="dialog-note">补登会增加现有步数，请避免重复记录。</p><button class="primary full" type="submit">记下这些脚步</button></form><form id="image-form" hidden><label for="image-file">选择步数截图</label><input id="image-file" type="file" accept="image/png,image/jpeg,image/webp,image/bmp" required><p class="dialog-note">识别后可核对并修改步数，确认后才计入行脚。</p><button class="primary full" type="submit">识别截图</button></form><form id="health-form" hidden><label for="health-file">选择健康数据导出文件</label><input id="health-file" type="file" accept=".xml,.zip,.csv" required><label for="health-date">提取日期</label><input id="health-date" type="date" required><p class="dialog-note">支持 Apple 健康 XML / ZIP 和 CSV，并指定需要提取的一天。</p><button class="primary full" type="submit">读取这一天的步数</button></form><form id="import-preview-form" class="import-preview" hidden><img id="import-preview-image" alt="待确认的步数截图" hidden><p id="import-preview-note" class="dialog-note"></p><label for="confirmed-steps">核对本次增加的步数</label><input id="confirmed-steps" name="steps" type="number" min="1" max="1000000" step="1" required><div class="button-row"><button id="import-back" class="outline" type="button">返回修改</button><button class="primary" type="submit">确认，计入行脚</button></div></form><p id="backfill-error" class="form-error" role="alert"></p></dialog>
+
+  <dialog id="temple-dialog" class="temple-dialog" aria-labelledby="temple-title"><button class="close-button floating" data-close="temple-dialog" type="button" aria-label="关闭地点介绍">×</button><img data-temple-photo id="temple-image" alt=""><div class="temple-detail"><p id="temple-location" class="eyebrow"></p><h2 id="temple-title"></h2><p id="temple-feature" class="temple-feature"></p><p id="temple-blurb"></p><p class="temple-customs-note">祈愿内容记录民间信俗与心愿寄托，各地说法可能不同。</p><p id="temple-photo-credit" class="photo-credit"></p><p id="temple-visit" class="visit-note"></p><section id="temple-checkin-box" class="temple-checkin-box" aria-label="云上打卡"><p id="temple-checkin-locked" class="checkin-locked-note" hidden>抵达此寺后即可解锁「云上打卡」，上传照片留影此间山水。</p><div id="temple-checkin-unlocked" hidden><div class="checkin-box-head"><div><p class="eyebrow">云 上 打 卡 · 留 影 此 间</p><p id="temple-checkin-time" class="checkin-time"></p></div><button id="temple-checkin-open" class="primary checkin-open-btn" type="button">云上打卡</button></div><div id="temple-checkin-preview" class="checkin-saved-preview" hidden><img id="temple-checkin-image" alt="云上打卡留影"><div class="checkin-saved-actions"><a id="temple-checkin-download" class="outline" download>下载打卡照</a><button id="temple-checkin-delete" class="text-button danger" type="button">删除打卡照</button></div></div></div></section></div></dialog>
+
+  <dialog id="checkin-dialog" class="checkin-dialog" aria-labelledby="checkin-title"><div class="dialog-heading"><div><p class="eyebrow">云 上 打 卡 · 实 景 留 影</p><h2 id="checkin-title">云上打卡</h2></div><button class="close-button" data-close="checkin-dialog" type="button" aria-label="关闭云上打卡">×</button></div><div class="checkin-stage"><canvas id="checkin-canvas" width="1080" height="720"></canvas></div><p id="checkin-status" class="checkin-status" role="status">请选择一张清晰的半身或全身人物照片（全程在浏览器本地抠图）。</p><div class="checkin-toolbar"><label class="outline checkin-upload-btn" for="checkin-file">选择人物照片</label><input id="checkin-file" type="file" accept="image/png,image/jpeg,image/webp" hidden><button id="checkin-mode-toggle" class="outline" type="button" aria-pressed="true" disabled>已抠图 · 切原图</button><button id="checkin-flip" class="outline" type="button" aria-pressed="false">左右翻转</button><button id="checkin-stamp" class="outline" type="button" aria-pressed="true">印章落款 · 开</button><button id="checkin-reset" class="text-button" type="button">重置位置</button></div><div class="checkin-sliders"><label for="checkin-scale"><span>大小</span><input id="checkin-scale" type="range" min="0.25" max="1.6" step="0.01" value="0.68"></label><label for="checkin-brightness"><span>亮度</span><input id="checkin-brightness" type="range" min="0.65" max="1.35" step="0.01" value="1"></label><label for="checkin-warmth"><span>暖色</span><input id="checkin-warmth" type="range" min="0" max="0.45" step="0.01" value="0.08"></label></div><p id="checkin-error" class="form-error" role="alert"></p><div class="button-row"><button id="checkin-download" class="outline" type="button" disabled>下载本地</button><button id="checkin-save" class="primary" type="button" disabled>保存到云端打卡册</button></div></dialog>
+
+  <dialog id="progress-window-help" aria-labelledby="progress-window-title"><div class="dialog-heading"><h2 id="progress-window-title">开启置顶小窗</h2><button class="close-button" data-close="progress-window-help" type="button" aria-label="关闭小窗提示">×</button></div><p id="progress-window-error" class="dialog-note" role="status"></p><p class="dialog-note">小窗会在其他软件上方显示巡礼进度。保持小窗可见即可继续行脚，关闭后恢复主页面的行脚规则。</p><button class="primary full" data-close="progress-window-help" type="button">知道了</button></dialog>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-title"><div class="dialog-heading"><h2 id="reset-title">重新开启一段行脚？</h2><button class="close-button" data-close="reset-dialog" type="button" aria-label="取消重新开始">×</button></div><p class="dialog-note">此账号的里程、步数和到访记录将清空。此操作无法撤销。</p><p id="reset-error" class="form-error" role="alert"></p><div class="button-row"><button class="outline" data-close="reset-dialog" type="button">继续原来的路</button><button id="reset-confirm" class="primary" type="button">确认重新开始</button></div></dialog>
+</body>
+</html>

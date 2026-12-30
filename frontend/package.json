@@ -1,0 +1,8 @@
+{
+  "name": "yunshang-xunli-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": { "start": "node dev-server.mjs", "test": "node --test test/*.test.mjs", "check": "node --check app.js && node --check journey-map.js && node --check provinces.js && node --check audio.js && node --check woodblock3d.js && node --check temple3d.js && node --check progress-window.js && node --check temple-photos.js && node --check dev-server.mjs" }
+}

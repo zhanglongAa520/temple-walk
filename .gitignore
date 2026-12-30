@@ -1,0 +1,19 @@
+# Build outputs & runtime binaries
+/out/
+/bin/
+/data/
+/lib/sqlite-jdbc-*.jar
+
+# Local env & database files
+.env
+.env.*
+*.db
+*.db-wal
+*.db-shm
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
