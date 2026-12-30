@@ -1,133 +1,145 @@
-# 云上巡礼 · 网页版
+# 云上巡礼 · Temple Walk
 
-从自己的城市出发，走访 72 处精选佛教寺院与建筑群（含布达拉宫、藏地寺院、石窟与造像遗产）。浏览器前端与 Java 后端分别运行，支持多人注册，每个账号独立保存路线、里程、身体参数、到访记录和声音设置。
+> 从你所在的城市出发，循着一声木鱼，访遍 72 处山河古刹。
 
-页面延续纸色、水墨与朱红风格，支持手机与电脑。行脚册、最近抵达和古刹详情统一展示 72 处寺院与佛教建筑群的实景摄影，图片在本地提供；摄影作者、原图与许可可在详情中查看，完整来源记录见 `frontend/temple-photos.js`。木鱼由本地 WebGL 绘制，带木纹、雕花、音口、光影与敲击动画；声音通过浏览器实时合成，不请求外部素材。
+[![License: MIT](https://img.shields.io/badge/License-MIT-a13f30.svg)](LICENSE)
+[![Java 21](https://img.shields.io/badge/Java-21-52634b.svg)](https://adoptium.net/)
+[![Node.js 22](https://img.shields.io/badge/Node.js-22-52634b.svg)](https://nodejs.org/)
+[![Live Demo](https://img.shields.io/badge/Live-yunshang--xunli.cloud.run-ad9160.svg)](https://yunshang-xunli.cloud.run)
 
-## 快速启动
+**线上体验**：<https://yunshang-xunli.cloud.run>
 
-需要 **JDK 21+**、**Node.js 22+**。SQLite JDBC 已包含在 `lib/`，无需 Maven、npm install 或外部数据库。
+**云上巡礼（Temple Walk）** 是一款纸色、水墨与朱红风格的古刹行脚网页应用。用户注册后可任选出发城市，沿着动态规划的路线步行走访全国 72 处精选佛教寺院、藏地古刹、石窟与造像遗产，支持 3D 木鱼定时/手动敲击、浏览器本地 AI 实景「云上打卡」、置顶进度小窗以及云端 PostgreSQL 持久化。
+
+---
+
+## 核心功能
+
+- **多账号行脚与动态路线**：每位用户独立保存出发城市、身高体重、三档行脚速度、步数里程、已访古刹与声音偏好；页面或置顶小窗可见时自动按真实时间推进，支持多标签页防加速、手动补登步数、步数截图 OCR 识别以及 Apple 健康（XML / ZIP / CSV）导入。
+- **3D 离线木鱼 & 山间清音**：
+  - 本地 WebGL / 2D 软渲染 3D 木鱼，带木纹、雕花、光影与敲击动画；
+  - 默认 **每 10 秒自动敲击一次**，支持自由修改间隔秒数（`1`–`3600` 秒）、独立开关以及随时手动敲击（手动敲击会重置倒计时）；
+  - 木鱼声默认开启（需任意点击或按键解锁浏览器音频），另附古琴/古筝五声音阶实时合成的「山间清音」，不依赖外部音频资源。
+- **云上打卡（浏览器本地 AI 抠图 + 云端留存）**：
+  - **仅已抵达的寺庙解锁**（前后端双重校验）；
+  - 站内离线集成 MediaPipe Selfie Segmenter（零外链、免 API Key、人像隐私不出本地），上传个人照片后自动抠出人像并做边缘羽化与底图色调自适应；
+  - 支持画布拖拽定位、滚轮/滑块缩放、亮度与暖色调微调、左右翻转、切换原图/抠图、开关「云上巡礼」朱红印章与日期落款；
+  - 支持一键下载 `1080×720` JPEG 打卡照到本地，并同步保存到云端数据库，在行脚册卡片上展示「已打卡」朱红角标。
+- **水墨巡礼地图与置顶小窗**：34 个省级行政区本地矢量地图，支持缩放、拖拽、省份/城市标注切换与悬停预览；桌面端 Chrome / Edge 支持跨软件置顶的文档画中画（Document Picture-in-Picture）进度小窗。
+- **双模式持久化存储**：
+  - **云端模式（推荐）**：接入 Google Cloud **Firebase SQL Connect（PostgreSQL）**，重启、缩容或重新部署均不丢数据，全部 6 张业务表均启用 RLS（行级安全）。
+  - **本地模式**：未配置 `FIREBASE_SQL_*` 时自动回退为本地 SQLite 单文件存储（`XUNLI_DATA_DIR`）。
+
+---
+
+## 快速运行
+
+### 方式一：Docker 单容器一键运行（推荐）
+
+需要 Docker。构建阶段会自动下载 `sqlite-jdbc` 并完成 Java 21 编译与 Node 22 前端合并：
 
 ```bash
-./run.sh
+docker build -t temple-walk .
+docker run --rm -p 8080:8080 \
+  -e FRONTEND_ORIGINS=http://localhost:8080 \
+  -e COOKIE_SECURE=false \
+  temple-walk
 ```
 
-打开 <http://127.0.0.1:5173>，注册账号，选择出发城市即可开始。后端默认位于 <http://127.0.0.1:8080>。终端按 `Ctrl-C` 会关闭本次启动的两个服务。
+打开 <http://localhost:8080> 即可访问，健康检查接口为 `GET /api/health`。
 
-只保留网页版启动入口，后端以无头模式运行，不会打开桌面窗口或使用服务器音频设备。
+### 方式二：本地源码运行
 
-## 分别运行前后端
-
-在两个终端中执行：
+需要 **JDK 21+**、**Node.js 22+**。
 
 ```bash
-# 终端一：编译并启动后端
-./backend/run.sh
+# 1. 下载 sqlite-jdbc 到 lib/（如本地尚未下载）
+curl -fSL https://github.com/xerial/sqlite-jdbc/releases/download/3.46.1.3/sqlite-jdbc-3.46.1.3.jar \
+  -o lib/sqlite-jdbc-3.46.1.3.jar
+
+# 2. 编译 Java 后端
+./build.sh
+
+# 3. 启动服务（单入口同时拉起后端与前端代理）
+HOST=127.0.0.1 PORT=8080 FRONTEND_ORIGINS=http://127.0.0.1:8080 COOKIE_SECURE=false ./docker-entrypoint.sh
 ```
 
-```bash
-# 终端二：启动前端静态服务及 API 代理
-cd frontend
-npm start
-```
+打开 <http://127.0.0.1:8080> 即可体验。
 
-前端通过同源 `/api/*` 代理请求后端，浏览器无需配置跨域请求。`./build.sh` 可单独编译 Java 后端。
+---
 
-## 行脚与进度
+## 环境变量说明
 
-- 页面或置顶小窗可见且未暂停时自动行脚；两者均不可见、关闭页面或断开连接后停止，不补算离线时间。心跳每两秒发送一次，异常断开至多等待五秒失效。
-- 计时由后端计算，同一账号同时打开多个标签页不会叠加速度。暂停只作用于当前标签页，其他正在行脚的标签页可以继续推进。
-- 三档速度分别为现实一秒约等于虚拟 3 / 5 / 7 分钟；步幅由身高估算，热量由体重与里程估算。
-- 目录为持续扩充的精选名录，并非全国寺院的穷尽清单；扩容后会保留老账号的当前目标、里程与到访记录，把新增地点补入后续行程。
-- 古刹详情包含来历、景观和祈愿文化；有资料依据的姻缘、财运、安康、求子等习俗注明为民间说法，其他寄语不作寺庙功效分类。主页显示首段简介，点击照片可读完整内容。
-- 可以更改出发城市、身高体重，查看地图、古刹介绍与行脚册。重新开始会清空当前账号的进度，保留账号和身体设置。
-- 手动补登、截图识别和健康数据导入均支持。截图及健康文件先显示识别结果，核对并确认后才增加进度；请避免重复补登。
-- 健康数据支持 Apple 健康的 `export.xml`、含该文件的 ZIP，以及 CSV。上传上限 20 MiB，ZIP 解压处理上限 64 MiB，图片上限 1600 万像素。
-- 声音需要在页面上主动开启。木鱼支持鼠标、触屏以及聚焦后的空格 / 回车；系统选择减少动态效果时会减少动画。
-- 「山间清音」采用古琴与古筝的合成拨弦音色，配合慢速五声音阶、留白和柔和立体声混响；可单独开关，隐藏页面或暂停行脚时停止。
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `HOST` | `0.0.0.0` | 前端服务监听地址 |
+| `PORT` | `8080` | 对外服务端口（Cloud Run 自动注入） |
+| `BACKEND_HOST` | `127.0.0.1` | 内部 Java 后端监听地址 |
+| `BACKEND_PORT` | `8081` | 内部 Java 后端端口（当 `PORT=8081` 时自动避让为 `8082`） |
+| `FRONTEND_ORIGINS` | `auto` | 允许写请求的 Origin 白名单；`auto` 模式下按 `X-Forwarded-Proto` / `X-Forwarded-Host` 动态校验精确同源 |
+| `COOKIE_SECURE` | `true` | HTTPS 部署为 `true`，本地纯 HTTP 调试设为 `false` |
+| `XUNLI_DATA_DIR` | `./data/web` | 本地 SQLite 回退模式的数据目录 |
+| `XUNLI_ZONE` | `Asia/Shanghai` | 后端日期与时辰计算时区 |
+| `FIREBASE_SQL_PROJECT` | *(未设置)* | Firebase SQL Connect 所在 GCP 项目 ID（设置后自动启用 PostgreSQL 持久化） |
+| `FIREBASE_SQL_LOCATION` | *(未设置)* | Firebase SQL Connect 区域（如 `us-west2`） |
+| `FIREBASE_SQL_SERVICE` | *(未设置)* | Firebase SQL Connect 服务名（如 `temple-walk`） |
 
-自动行脚是按设定速度推进的模拟巡礼；手机或手表的真实步数需要手动导入，不会自动同步。
+---
 
-## 巡礼地图
+## 云端部署（Google Cloud Run + Firebase SQL）
 
-二维地图显示 34 个省级行政区的边界、南海诸岛附图和巡礼路线，浅金色标出目的地所在省区。左上角可切换省份与出发城市标注。点击「＋」围绕当前目的地放大，放大后可拖动，点「全图」复位。标注根据可用空间自动避让，点位密集时可在预览中选择附近古刹。
+1. **数据库迁移**：`sql/migrations/` 包含完整的 PostgreSQL 建表脚本（`accounts`、`sessions`、`visits`、`walk_days`、`user_kv`、`user_activity`、`checkins`，全部启用 RLS），可通过 Firebase SQL Connect 直接应用：
+   ```bash
+   gcloud alpha firebase sql services create temple-walk \
+     --project="<PROJECT_ID>" --location="<REGION>" \
+     --sql-source-dir=sql/ --quiet
+   ```
+2. **Cloud Run 部署**：
+   - 标准 GCP 项目可直接基于根目录 `Dockerfile` 部署，并注入 `FIREBASE_SQL_PROJECT`、`FIREBASE_SQL_LOCATION`、`FIREBASE_SQL_SERVICE`；
+   - Google Cloud Starter Tier（免费无构建模式）可在本地预编译 `out/` 并配合 `start-cloudrun.sh` / `Procfile` 通过 `--no-build --base-image=java21 --run-upload` 部署。
 
-省界源自[阿里云 DataV.GeoAtlas](https://geo.datav.aliyun.com/areas_v3/bound/100000_full.json)，已转换为本地矢量路径。下载源数据后可用 `node scripts/build-map.mjs /path/to/100000_full.json` 重新生成。修改 `frontend/helpers.js` 的地图投影后需同步重新生成并检查地名位置。
+---
 
-鼠标悬停或键盘聚焦寺庙点位，会显示实景缩略图、名称、所在地与到访状态；点击点位或按 Enter / 空格打开详情。触屏轻点先显示预览，再点「查看寺庙详情」。Escape 关闭预览，进度刷新保留当前预览与点位焦点。
+## 安全设计
 
-## 置顶进度小窗
+- **口令与会话**：密码使用 `PBKDF2WithHmacSHA256`（600,000 次迭代 + 16 字节随机盐）存储，恒定时间比对防时序侧信道；会话令牌以 SHA-256 哈希保存，Cookie 强制 `HttpOnly`、`SameSite=Lax` 与 `Secure`（HTTPS）。
+- **防凭据地址栏泄漏**：登录表单显式使用 `method="post"` 且按钮在前端脚本绑定拦截器前禁用；前端与服务端均自动拦截并重定向剥离携带 `username`/`password` 参数的 URL。
+- **同源与权限校验**：所有写接口校验可信 `Origin`；「云上打卡」在服务端校验目标寺庙属于当前账号已抵达集合（否则返回 `403`）并校验图片格式与 2 MB 上限；PostgreSQL 全表启用 RLS，仅服务端 OAuth 身份可访问。
 
-登录后点击右上角「▣ 小窗」，打开可跨软件置顶的巡礼进度卡片。小窗展示目的地、本程里程与进度、行脚天数和剩余全程预计用时；可以拖动、缩放，点击「点开」返回完整页面。主页面切到后台后，只要小窗可见就继续行脚。关闭小窗后恢复普通页面的可见性规则，退出账号或关闭主页时一并关闭小窗；背景音乐仍在主页隐藏时停止。
+---
 
-该功能使用浏览器文档画中画，需要支持此功能的桌面 Chrome / Edge 和安全上下文。本机可使用 <http://localhost:5173>；局域网 IP 的普通 HTTP 页面需要配置 HTTPS 后才能开启。其他浏览器或不满足条件时会显示说明。窗口的系统标题栏及初始位置由浏览器决定。
-
-## 账号与数据
-
-默认新数据目录：
+## 项目结构
 
 ```text
-data/web/
-  accounts.db          # 账号、密码哈希、会话
-  users/<UUID>.db      # 每个账号独立的行脚 SQLite 数据库
+temple-walk/
+├── Dockerfile                  # 单容器多阶段构建（JDK 21 + Node 22）
+├── docker-entrypoint.sh        # 单容器启动入口（Java 后端 + Node 前端代理）
+├── start-cloudrun.sh           # Cloud Run 无构建模式启动包装脚本
+├── build.sh                    # Java 21 编译脚本
+├── sql/migrations/             # Firebase SQL Connect (PostgreSQL) 建表迁移
+├── src/main/java/com/yunshang/xunli/
+│   ├── core/                   # 行脚进度、速度、路线与时辰计算
+│   ├── data/                   # 72 处古刹与城市静态资料
+│   ├── db/                     # Repo 持久层（PostgreSQL / SQLite 双模式）与 FirebaseSqlClient
+│   ├── art/ & input/           # 无头水墨渲染、步数截图识别与健康数据导入
+│   └── web/                    # HTTP 服务、AuthStore 与多用户运行时
+└── frontend/
+    ├── index.html, styles.css  # 页面结构与纸墨朱红视觉样式
+    ├── app.js, helpers.js      # 主交互、心跳同步与木鱼定时控制
+    ├── checkin.js              # 浏览器本地 AI 抠图与云上打卡合成画布
+    ├── woodblock3d.js, audio.js# 3D 木鱼与浏览器实时音频合成
+    ├── journey-map.js, provinces.js # 巡礼矢量地图与省界数据
+    ├── photos/                 # 72 处古刹本地实景摄影与署名说明
+    ├── vendor/mediapipe/       # 离线 MediaPipe Selfie Segmenter WASM 与模型
+    └── dev-server.mjs          # 静态资源托管与 /api 反向代理
 ```
 
-密码以 PBKDF2-HMAC-SHA256 哈希保存；会话以 HttpOnly、SameSite cookie 保存，有效期七天，退出登录会撤销当前会话。服务端按账号选择数据库，客户端不能指定别人的数据文件。
+---
 
-原桌面程序的 `data/xunli.db` 原样保留。新账号从零开始，不会自动继承旧个人进度。备份时请先停止后端，再备份整个数据目录。
+## 开源许可与第三方素材声明
 
-## 配置与部署
-
-| 变量 | 默认值 | 作用 |
-|---|---|---|
-| `HOST` | `127.0.0.1` | 前端监听地址 |
-| `PORT` | `5173` | 前端端口 |
-| `BACKEND_URL` | `http://127.0.0.1:8080` | 前端连接的后端地址 |
-| `BACKEND_HOST` | `127.0.0.1` | 后端监听地址 |
-| `BACKEND_PORT` | `8080` | 后端端口 |
-| `XUNLI_DATA_DIR` | `data/web` | 账号与进度目录 |
-| `FRONTEND_ORIGINS` | 本机前端地址 | 允许写操作的页面 Origin，逗号分隔 |
-| `COOKIE_SECURE` | `false` | HTTPS 部署设为 `true` |
-| `XUNLI_ZONE` | `Asia/Shanghai` | 后端日期与时辰时区 |
-
-一键脚本会随 `PORT` 自动设置本机 Origin，并随 `BACKEND_PORT` 设置代理目标。分别启动服务时，需要显式保持这些配置一致。例如：
-
-```bash
-PORT=5200 BACKEND_PORT=8090 ./run.sh
-```
-
-同一 Wi-Fi 或有线局域网共享：
-
-```bash
-./run.sh --lan
-```
-
-脚本会自动检测局域网 IPv4 地址、监听所有网络接口，并允许该地址下的注册、登录与进度保存。将终端输出的 `http://局域网IP:5173` 发给同一网络的人即可；电脑需要保持开机、服务保持运行。该地址供局域网访问，公网访问需单独部署服务器或配置网络转发。
-
-公网部署时，将 HTTPS 反向代理指向前端服务，配置完整的公开 Origin，例如 `FRONTEND_ORIGINS=https://xunli.example.com COOKIE_SECURE=true ./run.sh`。后端保持仅在本机监听；前端与后端同机时会传递真实连接 IP，用于分别限制登录尝试。若前端前面还有反向代理，登录限流会按该代理的连接 IP 汇总。当前实现不包含找回密码、邮件验证或管理后台。
-
-## 验证
-
-需要 Python 3 运行 HTTP 集成测试：
-
-```bash
-./test.sh
-```
-
-测试使用临时账号和临时数据库，不修改原有个人数据。覆盖账号隔离、会话恢复、Origin 检查、参数校验、多标签页计时、离线停步、重启持久化、路线完成、数据导入预览，以及前端静态服务和代理行为。
-
-```bash
-cd frontend
-npm run check
-npm test
-```
-
-服务健康检查：`GET /api/health`。完整接口约定见 [网页版设计](docs/superpowers/specs/2026-12-11-web-migration-design.md)。
-
-## 目录
-
-- `frontend/`：实际网页应用、3D 木鱼、浏览器音频及 Node 静态 / 代理服务。
-- `src/main/java/com/yunshang/xunli/web/`：HTTP API、认证与账号行脚运行时。
-- `core/`、`db/`、`data/`：Java 源码包中的行脚逻辑、SQLite 与古刹资料。
-- `art/`、`input/`：Java 源码包中的无头绘画与步数识别 / 导入。
-- `site/` 与根目录 `preview-*`：早期静态展示和历史预览素材，不参与新版服务启动。
+- **本项目源代码**：采用 [MIT License](LICENSE) 开源。
+- **寺庙实景摄影**（`frontend/photos/*.jpg`）：源自 Wikimedia Commons，各图片分别遵循其原作者指定的 CC BY、CC BY-SA、CC0 或公有领域许可，不以 MIT 协议重新授权；完整作者、原图地址与许可链接详见 [`frontend/photos/README.md`](frontend/photos/README.md) 与 [`frontend/temple-photos.js`](frontend/temple-photos.js)。
+- **MediaPipe Tasks Vision**（`frontend/vendor/mediapipe/`）：Copyright Google LLC，遵循 [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0)。
+- **中国省界矢量底图**（`frontend/provinces.js`）：衍生自阿里云 DataV.GeoAtlas 公开行政区划边界数据。
+- **SLF4J**（`lib/slf4j-*.jar`）：遵循 MIT License。
