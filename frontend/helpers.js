@@ -21,7 +21,12 @@ export function projectPoint(lon, lat) {
 export function filterCities(cities, query) {
   const normalize = value => String(value).replace(/\s/g, '').toLocaleLowerCase();
   const term = normalize(query);
-  return cities.filter(city => normalize(`${city.province}${city.name}`).includes(term));
+  if (!term) return cities;
+  const stripped = term.replace(/(特别行政区|自治区|自治州|自治县|地区|林区|省|市|盟)/g, '');
+  return cities.filter(city => {
+    const key = normalize(`${city.province}${city.name}`);
+    return key.includes(term) || (stripped.length > 0 && key.includes(stripped));
+  });
 }
 export function createHeartbeatController({isActive, request, onState = () => {}, onError = () => {}}) {
   let inFlight = false;
