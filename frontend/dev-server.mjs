@@ -9,6 +9,7 @@ import { templePhotos } from './temple-photos.js';
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicFiles = new Map([
   ['index.html', 'text/html; charset=utf-8'], ['styles.css', 'text/css; charset=utf-8'],
+  ['favicon.ico', 'image/x-icon'], ['favicon.png', 'image/png'], ['favicon.svg', 'image/svg+xml'],
   ['provinces.js', 'text/javascript; charset=utf-8'],
   ['journey-map.js', 'text/javascript; charset=utf-8'], ['journey-map.css', 'text/css; charset=utf-8'],
   ['app.js', 'text/javascript; charset=utf-8'], ['helpers.js', 'text/javascript; charset=utf-8'],
