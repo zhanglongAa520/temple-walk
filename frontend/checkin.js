@@ -3,29 +3,42 @@ import { templePhotoURL } from './temple-photos.js';
 const EXPORT_W = 1080;
 const EXPORT_H = 720;
 const MAX_PORTRAIT_DIM = 1400;
+const SEGMENTER_TIMEOUT_MS = 12000;
 
 let segmenterPromise = null;
+
+function withTimeout(promise, ms, message) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
 
 async function getSegmenter() {
   if (segmenterPromise) return segmenterPromise;
   segmenterPromise = (async () => {
-    const vision = await import('/vendor/mediapipe/vision_bundle.mjs');
+    const vision = await withTimeout(
+      import('/vendor/mediapipe/vision_bundle.mjs'),
+      SEGMENTER_TIMEOUT_MS,
+      'AI 视觉模块加载超时'
+    );
     const fileset = await vision.FilesetResolver.forVisionTasks('/vendor/mediapipe/wasm');
     const modelAssetPath = '/vendor/mediapipe/selfie_segmenter.tflite';
     try {
-      return await vision.ImageSegmenter.createFromOptions(fileset, {
+      return await withTimeout(vision.ImageSegmenter.createFromOptions(fileset, {
         baseOptions: { modelAssetPath, delegate: 'GPU' },
         runningMode: 'IMAGE',
         outputCategoryMask: false,
         outputConfidenceMasks: true,
-      });
+      }), SEGMENTER_TIMEOUT_MS, 'GPU 抠图模型初始化超时');
     } catch {
-      return await vision.ImageSegmenter.createFromOptions(fileset, {
+      return await withTimeout(vision.ImageSegmenter.createFromOptions(fileset, {
         baseOptions: { modelAssetPath, delegate: 'CPU' },
         runningMode: 'IMAGE',
         outputCategoryMask: false,
         outputConfidenceMasks: true,
-      });
+      }), SEGMENTER_TIMEOUT_MS, 'CPU 抠图模型初始化超时');
     }
   })().catch(error => {
     segmenterPromise = null;
@@ -264,8 +277,10 @@ export function createCheckinStudio({ onSave }) {
   let warmth = 0.08;
   let dragging = false;
   let dragStartX = 0, dragStartY = 0, origPosX = 0.5, origPosY = 0.99;
-  let processing = false;
+  let readingFile = false;
   let saving = false;
+  let fileSeq = 0;
+  let userAdjusted = false;
 
   function activePortrait() {
     if (useCutout && aiCutoutCanvas) return aiCutoutCanvas;
@@ -275,10 +290,10 @@ export function createCheckinStudio({ onSave }) {
 
   function updateButtons() {
     const hasPortrait = Boolean(activePortrait());
-    downloadBtn.disabled = !bgImage || !hasPortrait || processing || saving;
-    saveBtn.disabled = !bgImage || !hasPortrait || processing || saving;
-    modeToggle.disabled = !rawPortraitCanvas || processing;
-    modeToggle.textContent = useCutout ? '已抠图 · 切原图' : '原图 · 切抠图';
+    downloadBtn.disabled = !bgImage || !hasPortrait || readingFile || saving;
+    saveBtn.disabled = !bgImage || !hasPortrait || readingFile || saving;
+    modeToggle.disabled = !rawPortraitCanvas || readingFile;
+    modeToggle.textContent = useCutout ? (aiCutoutCanvas ? 'AI 抠图 · 切原图' : '柔边抠图 · 切原图') : '原图 · 切抠图';
     modeToggle.setAttribute('aria-pressed', String(useCutout));
     stampBtn.textContent = showStamp ? '印章落款 · 开' : '印章落款 · 关';
     stampBtn.setAttribute('aria-pressed', String(showStamp));
@@ -360,60 +375,80 @@ export function createCheckinStudio({ onSave }) {
     updateButtons();
   }
 
+  async function runAiCutout(seq, portraitCanvas) {
+    try {
+      const segmenter = await getSegmenter();
+      if (seq !== fileSeq) return;
+      const result = segmenter.segment(portraitCanvas);
+      try {
+        const masks = result.confidenceMasks;
+        if (masks && masks.length > 0) {
+          const mask = masks.length > 1 ? masks[1] : masks[0];
+          const cutout = buildCutoutFromMask(portraitCanvas, mask.getAsFloat32Array(), mask.width, mask.height);
+          if (seq !== fileSeq) return;
+          if (cutout) {
+            aiCutoutCanvas = cutout.canvas;
+            statusEl.textContent = 'AI 精准抠图完成：可直接在画布上拖动人像、滚轮缩放或微调光影。';
+          } else {
+            statusEl.textContent = '未检测到明显人像主体，已保留柔边人像模式（可直接下载或保存）。';
+          }
+        } else if (seq === fileSeq) {
+          statusEl.textContent = '已使用柔边人像模式，可直接拖动、下载或保存到云端。';
+        }
+      } finally {
+        result.close();
+      }
+    } catch (segErr) {
+      if (seq !== fileSeq) return;
+      console.warn('MediaPipe segmentation fallback:', segErr);
+      statusEl.textContent = 'AI 抠图加载较慢或浏览器不支持，当前已使用柔边人像模式（可直接下载或保存）。';
+    }
+    if (seq === fileSeq) {
+      if (!userAdjusted) {
+        const tone = bgImage ? estimateBackgroundTone(bgImage) : null;
+        resetTransform(tone);
+      } else {
+        updateButtons();
+        render();
+      }
+    }
+  }
+
   async function handleFile(file) {
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) {
       errorEl.textContent = '所选照片超过 20 MB，请选择更小的图片。';
       return;
     }
+    const seq = ++fileSeq;
     errorEl.textContent = '';
-    processing = true;
-    statusEl.textContent = '正在本地 AI 抠图中（首次加载模型约需 2–4 秒）…';
+    readingFile = true;
+    userAdjusted = false;
+    statusEl.textContent = '正在读取照片…';
     updateButtons();
 
     const objectURL = URL.createObjectURL(file);
     try {
       const img = await loadImage(objectURL);
+      if (seq !== fileSeq) return;
       rawPortraitCanvas = resizeToCanvas(img, MAX_PORTRAIT_DIM);
       aiCutoutCanvas = null;
       fallbackCutoutCanvas = softEllipseCutout(rawPortraitCanvas).canvas;
       useCutout = true;
-
-      try {
-        const segmenter = await getSegmenter();
-        const result = segmenter.segment(rawPortraitCanvas);
-        try {
-          const masks = result.confidenceMasks;
-          if (masks && masks.length > 0) {
-            const mask = masks.length > 1 ? masks[1] : masks[0];
-            const cutout = buildCutoutFromMask(rawPortraitCanvas, mask.getAsFloat32Array(), mask.width, mask.height);
-            if (cutout) {
-              aiCutoutCanvas = cutout.canvas;
-              statusEl.textContent = 'AI 抠图完成：可直接在画布上拖动人像、滚轮缩放或微调光影。';
-            } else {
-              statusEl.textContent = '未检测到明显人像主体，已自动切换为柔边人像模式。';
-            }
-          } else {
-            statusEl.textContent = '已自动切换为柔边人像模式，可自由拖动与缩放。';
-          }
-        } finally {
-          result.close();
-        }
-      } catch (segErr) {
-        console.warn('MediaPipe segmentation fallback:', segErr);
-        statusEl.textContent = '浏览器暂不支持本地 AI 分割，已切换为柔边人像合成模式。';
-      }
-
+      readingFile = false;
       const tone = bgImage ? estimateBackgroundTone(bgImage) : null;
       resetTransform(tone);
+      statusEl.textContent = '已生成柔边预览（现在即可拖动、下载或保存），正在后台进行 AI 精准抠图…';
+      runAiCutout(seq, rawPortraitCanvas);
     } catch (err) {
+      if (seq !== fileSeq) return;
+      readingFile = false;
       errorEl.textContent = err.message || '无法读取所选照片，请换一张 PNG 或 JPG 照片。';
       statusEl.textContent = '请选择一张清晰的半身或全身人物照片。';
-    } finally {
-      URL.revokeObjectURL(objectURL);
-      processing = false;
       updateButtons();
       render();
+    } finally {
+      URL.revokeObjectURL(objectURL);
     }
   }
 
@@ -432,17 +467,18 @@ export function createCheckinStudio({ onSave }) {
     if (file) handleFile(file);
   });
 
-  scaleInput.addEventListener('input', () => { scale = Number(scaleInput.value); render(); });
-  brightnessInput.addEventListener('input', () => { brightness = Number(brightnessInput.value); render(); });
-  warmthInput.addEventListener('input', () => { warmth = Number(warmthInput.value); render(); });
+  scaleInput.addEventListener('input', () => { userAdjusted = true; scale = Number(scaleInput.value); render(); });
+  brightnessInput.addEventListener('input', () => { userAdjusted = true; brightness = Number(brightnessInput.value); render(); });
+  warmthInput.addEventListener('input', () => { userAdjusted = true; warmth = Number(warmthInput.value); render(); });
   modeToggle.addEventListener('click', () => { useCutout = !useCutout; updateButtons(); render(); });
-  flipBtn.addEventListener('click', () => { flipX = !flipX; updateButtons(); render(); });
+  flipBtn.addEventListener('click', () => { userAdjusted = true; flipX = !flipX; updateButtons(); render(); });
   stampBtn.addEventListener('click', () => { showStamp = !showStamp; updateButtons(); render(); });
-  resetBtn.addEventListener('click', () => resetTransform(bgImage ? estimateBackgroundTone(bgImage) : null));
+  resetBtn.addEventListener('click', () => { userAdjusted = false; resetTransform(bgImage ? estimateBackgroundTone(bgImage) : null); });
 
   canvas.addEventListener('pointerdown', event => {
     if (!activePortrait()) return;
     dragging = true;
+    userAdjusted = true;
     dragStartX = event.clientX;
     dragStartY = event.clientY;
     origPosX = posX;
@@ -464,6 +500,7 @@ export function createCheckinStudio({ onSave }) {
   canvas.addEventListener('wheel', event => {
     if (!activePortrait()) return;
     event.preventDefault();
+    userAdjusted = true;
     const delta = event.deltaY < 0 ? 0.04 : -0.04;
     scale = Math.max(0.25, Math.min(1.6, Number((scale + delta).toFixed(2))));
     scaleInput.value = String(scale);
@@ -507,11 +544,14 @@ export function createCheckinStudio({ onSave }) {
 
   return {
     async open(targetTemple) {
+      fileSeq++;
       temple = targetTemple;
       bgImage = null;
       rawPortraitCanvas = null;
       aiCutoutCanvas = null;
       fallbackCutoutCanvas = null;
+      readingFile = false;
+      userAdjusted = false;
       fileInput.value = '';
       errorEl.textContent = '';
       titleEl.textContent = `云上打卡 · ${temple.name}`;
@@ -519,9 +559,12 @@ export function createCheckinStudio({ onSave }) {
       showStamp = true;
       resetTransform(null);
       if (!dialog.open) dialog.showModal();
+      // Quietly pre-warm the compressed WASM segmenter while the user chooses a photo.
+      getSegmenter().catch(() => {});
       try {
         bgImage = await loadImage(templePhotoURL(temple.id));
-        resetTransform(estimateBackgroundTone(bgImage));
+        if (!userAdjusted) resetTransform(estimateBackgroundTone(bgImage));
+        else { updateButtons(); render(); }
       } catch {
         errorEl.textContent = '未能加载寺庙实景底图，请稍后重试。';
       }

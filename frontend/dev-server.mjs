@@ -3,6 +3,7 @@ import https from 'node:https';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import path from 'node:path';
+import { brotliCompressSync, gzipSync, constants as zlibConstants } from 'node:zlib';
 import { templePhotos } from './temple-photos.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -23,6 +24,33 @@ const publicFiles = new Map([
   ['vendor/mediapipe/wasm/vision_wasm_module_internal.wasm', 'application/wasm'],
   ...Object.keys(templePhotos).map(id => [`photos/${id}.jpg`, 'image/jpeg'])
 ]);
+const compressibleTypes = new Set([
+  'text/html; charset=utf-8',
+  'text/css; charset=utf-8',
+  'text/javascript; charset=utf-8',
+  'image/svg+xml',
+  'application/wasm',
+  'application/octet-stream',
+]);
+const compressedCache = new Map();
+function compressAsset(filename, contentType, rawBody, acceptEncoding) {
+  if (!compressibleTypes.has(contentType) || rawBody.length < 1024) {
+    return { encoding: null, body: rawBody };
+  }
+  const accept = String(acceptEncoding || '').toLowerCase();
+  const encoding = accept.includes('br') ? 'br' : accept.includes('gzip') ? 'gzip' : null;
+  if (!encoding) return { encoding: null, body: rawBody };
+  const cacheable = filename.startsWith('vendor/mediapipe/') || filename === 'provinces.js';
+  const cacheKey = `${filename}:${encoding}`;
+  if (cacheable && compressedCache.has(cacheKey)) {
+    return { encoding, body: compressedCache.get(cacheKey) };
+  }
+  const body = encoding === 'br'
+    ? brotliCompressSync(rawBody, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 4 } })
+    : gzipSync(rawBody, { level: 6 });
+  if (cacheable) compressedCache.set(cacheKey, body);
+  return { encoding, body };
+}
 const hopHeaders = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade']);
 const cleanHeaders = headers => Object.fromEntries(Object.entries(headers).filter(([name]) => !hopHeaders.has(name.toLowerCase())));
 function jsonError(response, status, error) {
@@ -93,9 +121,13 @@ export function createFrontendServer({backendURL = process.env.BACKEND_URL || 'h
     const filename = decoded === '/' ? 'index.html' : decoded.slice(1);
     if (decoded.includes('\\') || decoded.includes('\0') || !publicFiles.has(filename)) {jsonError(response,404,'页面不存在');return;}
     try {
-      const body = await readFile(path.join(root, filename));
-      response.setHeader('content-type',publicFiles.get(filename));
-      response.setHeader('content-length',body.length);
+      const rawBody = await readFile(path.join(root, filename));
+      const contentType = publicFiles.get(filename);
+      const { encoding, body } = compressAsset(filename, contentType, rawBody, request.headers['accept-encoding']);
+      response.setHeader('content-type', contentType);
+      response.setHeader('content-length', body.length);
+      response.setHeader('vary', 'Accept-Encoding');
+      if (encoding) response.setHeader('content-encoding', encoding);
       if (filename.startsWith('vendor/mediapipe/')) response.setHeader('cache-control', 'public, max-age=86400');
       response.setHeader('content-security-policy',"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
       response.end(request.method === 'HEAD' ? undefined : body);
